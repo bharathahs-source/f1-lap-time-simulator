@@ -1,0 +1,3 @@
+round,track,grand_prix,circuit,length_m,year,lap_time_s,average_speed_kmh,minimum_speed_kmh,maximum_speed_kmh,ers_lap_average_kw,benchmark_s,benchmark_label,difference_to_benchmark_s,geometry_source,mu_assumed,downforce_cla_m2_assumed,solver_iterations,solver_final_update_mps
+9,portimao,Portuguese Grand Prix,Autodromo Internacional do Algarve,4653.0,2025,79.72378676639161,210.11044105423093,70.61032144646246,351.3196369542023,50.17323134653999,,,,f1-circuits GeoJSON pt-2008,1.7,4.5,3,0.0
+9,portimao,Portuguese Grand Prix,Autodromo Internacional do Algarve,4653.0,2026,80.49527916839907,208.09667564425382,70.80991953372258,338.45157346986497,86.96162131408708,,,,f1-circuits GeoJSON pt-2008,1.7,4.5,3,0.0

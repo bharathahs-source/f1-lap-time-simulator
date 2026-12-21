@@ -1,0 +1,3 @@
+round,track,grand_prix,circuit,length_m,year,lap_time_s,average_speed_kmh,minimum_speed_kmh,maximum_speed_kmh,ers_lap_average_kw,benchmark_s,benchmark_label,difference_to_benchmark_s,geometry_source,mu_assumed,downforce_cla_m2_assumed,solver_iterations,solver_final_update_mps
+21,sao_paulo,Sao Paulo Grand Prix,Autodromo Jose Carlos Pace (Interlagos),4309.0,2025,70.75191333239778,219.25060778387132,80.80287204383833,349.99098302135275,56.53557349339082,,,,f1-circuits GeoJSON br-1940,1.7,4.5,3,0.0
+21,sao_paulo,Sao Paulo Grand Prix,Autodromo Jose Carlos Pace (Interlagos),4309.0,2026,71.56732588227419,216.75254466706454,81.10237643675455,338.1699450239213,97.80999764106642,,,,f1-circuits GeoJSON br-1940,1.7,4.5,3,0.0

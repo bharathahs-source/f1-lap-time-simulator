@@ -1,14 +1,15 @@
-# F1 Lap-Time Simulator --- Las Vegas Street Circuit
+# F1 Lap-Time Simulator --- 2027 Calendar (24 circuits)
 
 An independent Python engineering project that estimates lap-time speed
 profiles for simplified 2025- and 2026-style Formula 1 vehicle
-configurations around the Las Vegas Grand Prix circuit.
+configurations. It started with the Las Vegas Grand Prix circuit and now
+covers every circuit on the 2027 Formula 1 calendar.
 
 > **Project status: exploratory prototype.** The reported lap times are
 > outputs of a simplified model, not validated predictions of actual
 > Formula 1 performance.
 
-## Latest simulation results
+## Las Vegas baseline results
 
 The current coupled tyre--aerodynamics model produces:
 
@@ -32,6 +33,102 @@ simulation is 2.115 s slower.
 configuration is not the actual 2024 pole-winning car, and the model
 parameters have not been calibrated against measured vehicle data or
 validated sector speeds.
+
+## 2027 calendar extension (all 24 circuits)
+
+The simulator now runs on every circuit of the 2027 Formula 1 calendar
+(24 rounds, Bahrain to Abu Dhabi, including the returning Portimão and
+Istanbul Park and the Madring in Madrid). The physics and vehicle
+assumptions are unchanged; only the track geometry and lap length vary.
+
+### Quick start
+
+``` bash
+python python/run_2027_season.py --list          # show the 2027 calendar
+python python/run_2027_season.py monza           # one circuit (key, round number or name)
+python python/run_2027_season.py 8 spa suzuka    # several circuits
+python python/run_2027_season.py --all           # every round + season summary
+python python/run_2027_season.py                 # interactive picker
+python python/run_2027_season.py --all --mu 1.8 --cla 5.0   # change grid-wide assumptions
+```
+
+Outputs:
+
+-   `results/tracks/<key>/profiles.csv` and `summary.csv` for each circuit
+-   `results/plots/tracks/<key>_profiles.png` speed-profile plot per circuit
+-   `results/season_2027_summary.csv` and
+    `results/plots/season_2027_lap_times.png` when run with `--all`
+
+The original Las Vegas script (`python/stage3_coupled_tyre_aero.py`)
+still runs exactly as before and gives the same 92.515 s / 94.427 s.
+
+### New files
+
+-   `python/circuits_2027.py`: the 2027 calendar (round, dates, official
+    lap length, geometry source, optional benchmark lap).
+-   `python/build_track_geometry.py`: builds `data/tracks/<key>/`
+    centreline and curvature CSVs for every circuit.
+-   `python/run_2027_season.py`: runs one, several or all circuits.
+-   `data/source/f1-circuits.geojson`: open circuit outlines from the
+    [f1-circuits](https://github.com/bacinger/f1-circuits) dataset by
+    Tomislav Bacinger (MIT licence, see `f1-circuits-LICENSE.md`).
+
+### How the geometry is built
+
+`build_track_geometry.py` applies the same method as the Las Vegas
+pipeline (`stage2_curvature_analysis.py`) to every circuit: project the
+GeoJSON longitude/latitude outline to local metres, scale it to the
+official lap length (all scale factors are within 0.6 %), resample to a
+uniform 5 m periodic grid and compute signed curvature with a periodic
+Savitzky-Golay filter (window 21, order 3). Las Vegas keeps the project's
+own hand-digitised `data/las_vegas_curvature.csv`.
+
+Geometry checks:
+
+-   Las Vegas built from the GeoJSON gives 91.24 s (2025-style) against
+    92.52 s from the hand-digitised centreline, so the two sources agree to
+    about 1.3 s.
+-   Silverstone, Suzuka and Spa built from satellite-derived TUM
+    centrelines ([TUMFTM/racetrack-database](https://github.com/TUMFTM/racetrack-database))
+    give lap times within about 1.3 s of the GeoJSON versions.
+
+### Simulated 2027 lap times (μ = 1.70, ClA = 4.50 m²)
+
+| Rnd | Grand Prix | 2025-style (s) | 2026-style (s) |
+|---:|---|---:|---:|
+| 1 | Bahrain Grand Prix | 90.547 | 92.128 |
+| 2 | Saudi Arabian Grand Prix | 93.931 | 95.792 |
+| 3 | Australian Grand Prix | 82.565 | 83.958 |
+| 4 | Japanese Grand Prix | 91.670 | 93.027 |
+| 5 | Chinese Grand Prix | 92.593 | 93.830 |
+| 6 | Miami Grand Prix | 87.103 | 88.407 |
+| 7 | Canadian Grand Prix | 71.625 | 72.730 |
+| 8 | Monaco Grand Prix | 69.447 | 69.695 |
+| 9 | Portuguese Grand Prix | 79.724 | 80.495 |
+| 10 | British Grand Prix | 93.363 | 94.833 |
+| 11 | Austrian Grand Prix | 67.179 | 68.089 |
+| 12 | Belgian Grand Prix | 104.150 | 106.105 |
+| 13 | Hungarian Grand Prix | 80.109 | 80.822 |
+| 14 | Italian Grand Prix | 81.171 | 83.040 |
+| 15 | Spanish Grand Prix | 94.425 | 95.314 |
+| 16 | Azerbaijan Grand Prix | 100.870 | 102.656 |
+| 17 | Turkish Grand Prix | 90.131 | 91.486 |
+| 18 | Singapore Grand Prix | 92.215 | 93.402 |
+| 19 | United States Grand Prix | 99.871 | 101.051 |
+| 20 | Mexico City Grand Prix | 76.960 | 77.806 |
+| 21 | Sao Paulo Grand Prix | 70.752 | 71.567 |
+| 22 | Las Vegas Grand Prix | 92.515 | 94.427 |
+| 23 | Qatar Grand Prix | 90.122 | 91.215 |
+| 24 | Abu Dhabi Grand Prix | 88.210 | 89.404 |
+
+**Interpretation.** The coefficients were chosen around Las Vegas, which
+is dominated by long straights and slow corners. On circuits with many
+fast corners (for example Silverstone, Lusail, Jeddah and Melbourne) the
+model is several seconds slower than real pole laps. The geometry checks
+above show the track data is not the main cause. The likely causes are
+the constant friction coefficient and the low, fixed ClA. Calibrating μ
+and ClA per circuit type, or adding load-sensitive tyres, is the obvious
+next step. As before, these are exploratory outputs, not predictions.
 
 ## Model overview
 

@@ -1,0 +1,3 @@
+round,track,grand_prix,circuit,length_m,year,lap_time_s,average_speed_kmh,minimum_speed_kmh,maximum_speed_kmh,ers_lap_average_kw,benchmark_s,benchmark_label,difference_to_benchmark_s,geometry_source,mu_assumed,downforce_cla_m2_assumed,solver_iterations,solver_final_update_mps
+3,melbourne,Australian Grand Prix,Albert Park Circuit,5278.0,2025,82.56534387554942,230.1304531431477,76.39622154845311,350.0845456440034,48.44647653698415,,,,f1-circuits GeoJSON au-1953,1.7,4.5,3,0.0
+3,melbourne,Australian Grand Prix,Albert Park Circuit,5278.0,2026,83.95816786687966,226.31270408528712,76.67136282861125,336.644420702369,83.37485398670857,,,,f1-circuits GeoJSON au-1953,1.7,4.5,3,0.0

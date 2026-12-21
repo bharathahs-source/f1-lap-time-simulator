@@ -33,8 +33,9 @@ MAX_ITER = 20000
 BENCHMARK_2024_S = 92.312       # 2024 Las Vegas GP Q3 pole lap
 
 
-def load_geometry(root):
-    df = pd.read_csv(root / INPUT)
+def load_geometry(root, input_path=INPUT, track_length_m=TRACK_LENGTH_M):
+    """Load a curvature CSV. Defaults reproduce the original Las Vegas run."""
+    df = pd.read_csv(Path(root) / input_path)
     required = {"distance_m", "curvature_per_m"}
     missing = required - set(df.columns)
     if missing:
@@ -47,8 +48,8 @@ def load_geometry(root):
         raise ValueError("distance_m must be strictly increasing.")
     ds = np.empty_like(s)
     ds[:-1] = np.diff(s)
-    ds[-1] = TRACK_LENGTH_M - (s[-1] - s[0])
-    if np.any(ds <= 0) or not np.isclose(ds.sum(), TRACK_LENGTH_M, atol=0.1):
+    ds[-1] = track_length_m - (s[-1] - s[0])
+    if np.any(ds <= 0) or not np.isclose(ds.sum(), track_length_m, atol=0.1):
         raise ValueError(f"Invalid cyclic segment lengths; sum={ds.sum():.3f} m")
     return df, s, k, ds
 
