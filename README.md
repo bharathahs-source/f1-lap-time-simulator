@@ -130,6 +130,73 @@ the constant friction coefficient and the low, fixed ClA. Calibrating μ
 and ClA per circuit type, or adding load-sensitive tyres, is the obvious
 next step. As before, these are exploratory outputs, not predictions.
 
+## Verification and convergence
+
+Two scripts check the numerics. *Verification* asks whether the code solves
+the model equations correctly. *Convergence* asks how much of each lap time
+comes from the discretisation. Neither one validates the model against
+real cars.
+
+``` bash
+python python/analytic_verification.py   # V1-V3, about 5 s
+python python/convergence_study.py       # grid and smoothing studies, about 4 min
+python -m pytest tests -q                # automated regression tests
+```
+
+Results go to `results/verification/*.csv` and
+`results/plots/verification/*.png`.
+
+### Analytic verification (`analytic_verification.py`)
+
+| Case | Reference solution | Result |
+|---|---|---|
+| V1 cornering cap | v = sqrt(μg / (k − μρClA/2m)), or v_top when the denominator is ≤ 0 | exact to machine precision |
+| V2 constant-radius circle, full cyclic solver | steady state from the friction circle with drag, (m v²k)² + (c_D v² + F_rr)² = μ²(mg + c_L v²)², which is a quadratic in v². Large radii are power-limited instead (P/v = c_D v² + F_rr) | error below 1e-12 when power-limited and at R ≥ 120 m. Tight circles (R = 30 to 60 m) sit 0.2 to 0.5 % slow at h = 5 to 10 m, and this error vanishes by h = 1 m |
+| V3 2 km straight with one slow point | forward (traction, then power-limited) and backward (braking) ODEs, integrated with DOP853 at rtol 1e-12, taking the lower envelope | observed order p → 0.98 to 0.99 for both lap time and peak speed error. Lap-time error is 28 ms at h = 5 m and 2 ms at h = 0.3 m |
+
+V2 also shows that the steady circle speed sits below the "corner cap"
+(for example 293.2 vs 295.4 km/h at R = 120 m). This is because part of
+the tyre force has to overcome drag. The solver captures that correctly.
+
+### Study A: grid refinement on frozen geometry
+
+The curvature is frozen as a periodic cubic spline k(s) through the
+production 5 m samples. The solver is then run at h = 20, 10, 5, 2.5,
+1.25 and 0.625 m (r = 2). The table uses Richardson extrapolation and the
+Roache GCI (Fs = 1.25) over the three finest grids.
+
+| Track | Car | observed p | t(5 m) | t(0.625 m) | Richardson t₀ | GCI (fine) |
+|---|---|---:|---:|---:|---:|---:|
+| Las Vegas | 2025 | 1.16 | 92.515 | 92.993 | 93.040 | 0.06 % |
+| Las Vegas | 2026 | 1.15 | 94.427 | 94.925 | 94.975 | 0.07 % |
+| Monaco | 2025 | 1.04 | 69.447 | 70.188 | 70.283 | 0.17 % |
+| Monaco | 2026 | 1.03 | 69.696 | 70.454 | 70.552 | 0.17 % |
+| Silverstone | 2025 | 1.09 | 93.363 | 93.793 | 93.841 | 0.06 % |
+| Silverstone | 2026 | 1.09 | 94.833 | 95.269 | 95.318 | 0.06 % |
+
+The scheme converges at first order, as expected for the explicit
+endpoint-force update in v². At the production spacing of 5 m, the lap
+time is about 0.5 s too fast (0.8 s at Monaco). That is larger than the
+0.2 s gap to the 2024 Las Vegas pole quoted above. For discretisation
+error below about 0.1 s, use h ≈ 1 m, or report the Richardson value.
+
+### Study B: geometry pipeline and smoothing length
+
+-   **B1 vs B2.** The Savitzky-Golay window is set in samples, so with
+    21 samples fixed the physical smoothing length (window − 1)·h shrinks
+    as the grid is refined. The lap time then does not converge: Las Vegas
+    (GeoJSON outline) goes 82.9 → 91.2 → 100.2 → 114.2 s for h = 10 → 1.25 m.
+    With the smoothing length held at 100 m (B2), the result converges at
+    p ≈ 1: Richardson gives 92.30 s for Las Vegas, 71.05 s for Monaco and
+    94.38 s for Silverstone. Any future geometry work should define the
+    smoothing in metres, not in samples.
+-   **B3.** At h = 5 m, changing the smoothing length between 50 and 300 m
+    moves the Las Vegas lap time from 99.2 to 77.6 s (Monaco 78.6 to
+    55.2 s). The smoothing length acts as a physical modelling parameter
+    (the effective racing-line radius), not a numerical one. It is the
+    largest single source of uncertainty in the model, far above the
+    discretisation error.
+
 ## Model overview
 
 The current final simulation combines:
