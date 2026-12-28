@@ -347,6 +347,128 @@ Compared with the 2026 laps:
     losses are at the high-speed circuits Lusail (+2.5 s) and
     Silverstone (+2.4 s).
 
+## MATLAB in sync with Python
+
+Python stays the main program. It writes the car parameters and curvature
+to `shared/<case>/`, MATLAB reads everything from there, and Python
+compares the answers. Nothing is typed in twice, so the two sides cannot
+drift apart.
+
+### Quick start
+
+``` bash
+python python/run_matlab_check.py                   # independent lap check, Las Vegas
+python python/run_matlab_check.py --all --jobs 4    # all 24 circuits
+python python/run_deployment.py monza               # optimal battery deployment
+python -m pytest tests -q                           # includes the Python-MATLAB test
+```
+
+The scripts look for MATLAB in this order: MATLAB Engine for Python, the
+`matlab` program, GNU Octave. On a Mac the `matlab` program is found in
+`/Applications/MATLAB_R20xxx.app` automatically, so nothing extra has to be
+installed. If MATLAB is somewhere else, set `MATLAB_ROOT` to its folder.
+The Engine is optional; for R2025b it is
+`pip install matlabengine==25.2.2` and needs Python 3.9 to 3.12.
+
+You can also run one case inside MATLAB after Python has written it:
+
+``` matlab
+cd matlab
+run_lap_check('../shared/las_vegas_2026')
+```
+
+**No toolbox is needed.** `matlab/sqp_base.m` is a small sequential
+quadratic programming optimiser in base MATLAB. With the Optimization
+Toolbox installed, `run_deployment.py --optimizer toolbox` uses `fmincon`
+instead, as a cross-check.
+
+**Tested with:** GNU Octave 8.4, which runs the same `.m` files. The code
+has not yet been run in MATLAB itself. The result files record which
+program produced them.
+
+### 1. Independent lap check (code verification)
+
+|  | Python | MATLAB |
+|---|---|---|
+| Method | first-order finite differences, swept until converged | `ode45` trajectories with event detection |
+| Error control | grid spacing | relative tolerance 1e-9 |
+| Coupling of driving and braking | repeated sweeps | lower envelope of two separate passes, no iteration |
+
+The Python time is extrapolated to zero grid spacing from 1.25 m and
+0.625 m. The check fails if the two differ by more than 0.03 s. A test also
+changes the car mass by 1 % on one side and confirms that the check then
+fails.
+
+**Result:** all 24 circuits agree, with a largest difference of 0.009 s
+(2026 car, calibrated grip and downforce). Python on its production 5 m grid
+is 0.4 to 0.9 s faster than the converged answer, which confirms the grid
+error found in the convergence study. Full table:
+`results/matlab_check/solver_comparison.csv`.
+
+This verifies the solution of the equations. It does not validate the
+model: both sides share the same force model and geometry.
+
+### 2. Battery deployment
+
+The Python solver spreads electric power evenly over the lap, so the 2027
+cut from 350 kW to 300 kW had no effect. Here the lap is cut into 30 zones
+and the MGU-K power in each is chosen to minimise lap time, subject to:
+
+-   battery charge between zero and 4 MJ (2026) or 4.5 MJ (2027),
+-   at most 7 MJ recharged per lap,
+-   power falling with speed to zero at 345 km/h,
+-   harvesting under braking, and from the engine at full throttle where
+    that pays off.
+
+Sources and assumptions are in `python/battery_configs.py`. The main
+assumptions are that the 7 MJ limit and the speed taper carry over to 2027,
+that half of the braking force can be harvested, that there are no
+electrical losses, and that the lap starts full and may end empty.
+
+Python then drives MATLAB's schedule with its own solver.
+
+**Result:** the MGU-K cut costs 0.09 to 0.21 s per lap (mean 0.14 s).
+The stronger engine and larger battery outweigh it on every circuit except
+Monaco. Python confirms all 72 schedules within 0.044 s.
+
+| Circuit | 2026 (s) | 2027 (s) | 2027 vs 2026 (s) | Cost of the 350 to 300 kW cut (s) |
+|---|---|---|---|---|
+| bahrain | 86.35 | 85.84 | -0.51 | +0.17 |
+| jeddah | 88.89 | 88.22 | -0.66 | +0.16 |
+| melbourne | 78.93 | 78.27 | -0.67 | +0.09 |
+| suzuka | 84.60 | 84.12 | -0.48 | +0.13 |
+| shanghai | 86.65 | 86.07 | -0.58 | +0.10 |
+| miami | 82.21 | 81.86 | -0.36 | +0.16 |
+| montreal | 69.35 | 69.07 | -0.28 | +0.21 |
+| monaco | 68.76 | 68.80 | +0.04 | +0.13 |
+| portimao | 75.18 | 74.75 | -0.44 | +0.13 |
+| silverstone | 85.42 | 84.80 | -0.61 | +0.15 |
+| spielberg | 62.22 | 61.87 | -0.35 | +0.18 |
+| spa | 97.60 | 96.92 | -0.68 | +0.11 |
+| hungaroring | 74.34 | 74.01 | -0.33 | +0.13 |
+| monza | 78.55 | 77.89 | -0.66 | +0.11 |
+| madring | 89.80 | 89.48 | -0.32 | +0.14 |
+| baku | 98.49 | 97.84 | -0.65 | +0.12 |
+| istanbul | 85.61 | 85.23 | -0.38 | +0.18 |
+| singapore | 88.71 | 88.34 | -0.37 | +0.18 |
+| austin | 95.22 | 94.68 | -0.54 | +0.11 |
+| mexico_city | 74.46 | 74.24 | -0.22 | +0.12 |
+| sao_paulo | 66.92 | 66.58 | -0.34 | +0.12 |
+| las_vegas | 90.95 | 90.25 | -0.70 | +0.10 |
+| lusail | 80.62 | 80.24 | -0.38 | +0.13 |
+| yas_marina | 82.81 | 82.30 | -0.51 | +0.12 |
+
+
+How to read these numbers:
+
+-   Compare the columns with each other, not with real lap times. Grip and
+    downforce were calibrated with the old even-power model, so these laps
+    come out faster than they should until the calibration is repeated.
+-   The optimiser finds local optima. Different starting points differed by
+    up to about 0.1 s on Las Vegas, so differences that small are at the limit of
+    what this can resolve. The cost of the cut is
+    computed by restarting from the 300 kW schedule to reduce that effect.
+
 ## Model overview
 
 The current final simulation combines:
@@ -368,7 +490,8 @@ The current final simulation combines:
     profile converges.
 7.  **ERS approximation:** represents electrical deployment as a
     lap-average power derived from an energy-per-lap proxy. It is not a
-    time-resolved battery state-of-charge model.
+    time-resolved battery state-of-charge model. (The MATLAB deployment
+    optimiser above adds one.)
 8.  **Lap-time integration:** sums segment distance divided by the
     average of the endpoint speeds.
 
