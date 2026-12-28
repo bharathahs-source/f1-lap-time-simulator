@@ -28,15 +28,21 @@ ROOT = Path(__file__).resolve().parent.parent
 MATLAB_DIR = ROOT / "matlab"
 SHARED = ROOT / "shared"
 CALIBRATION = ROOT / "results" / "benchmark_2026" / "calibration.json"
+BATTERY_CALIBRATION = ROOT / "results" / "benchmark_battery" / "calibration.json"
 CARS = {c.year: c for c in (CAR_2025, CAR_2026, CAR_2027)}
 ENGINES = ("engine", "matlab", "octave")
 
 
-def load_calibration(baseline=False):
-    """(mu, ClA, smoothing length): 2026-calibrated, or the original assumptions."""
+def load_calibration(baseline=False, battery=False):
+    """(mu, ClA, smoothing length).
+
+    Default: fitted to 2026 qualifying with lap-average ERS (benchmark_2026.py).
+    battery:  refitted with the battery model (refit_battery_model.py).
+    baseline: the original assumptions.
+    """
     if baseline:
         return MU_BASE, CL_A_BASE_M2, 100.0
-    cal = json.loads(CALIBRATION.read_text())
+    cal = json.loads((BATTERY_CALIBRATION if battery else CALIBRATION).read_text())
     return cal["mu"], cal["cl_a_m2"], cal["smoothing_m"]
 
 

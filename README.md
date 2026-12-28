@@ -280,7 +280,9 @@ Caveats:
 
 ### 2027 car and prediction method
 
-Agreed 2027 changes, as reported in December 2026
+Agreed 2027 changes. The power figures are from
+[Formula 1](https://www.formula1.com/en/latest/article/agreement-reached-on-proposed-f1-regulatory-changes-for-2027-and-2028.dlv3dZcWoXsXGbhw2WWyb);
+the rest was reported in December 2026
 ([PlanetF1](https://www.planetf1.com/news/f1-2027-regulation-changes-technical-sporting),
 [Yahoo Sports](https://sports.yahoo.com/f1/articles/2027-formula-1-rule-changes-030000285.html),
 [The Race](https://www.the-race.com/formula-1/significant-aero-rule-changes-for-f1-2027-explained/)):
@@ -295,6 +297,10 @@ No change to minimum mass was reported. `CAR_2027` in
 `vehicle_configs_revised.py` therefore changes only the power values.
 Because the downforce loss is not published, the model runs three
 scenarios: ClA unchanged, −5 % and −10 %.
+
+**Superseded:** the predictions in this section use lap-average electric
+power. Use the battery-model predictions under *MATLAB in sync with
+Python*, section 3.
 
 **Model limitation:** the lap-average ERS proxy (7 MJ per lap ≈ 78 kW on
 average) is far below both the 350 kW and 300 kW peaks. The MGU-K peak cut
@@ -360,6 +366,9 @@ drift apart.
 python python/run_matlab_check.py                   # independent lap check, Las Vegas
 python python/run_matlab_check.py --all --jobs 4    # all 24 circuits
 python python/run_deployment.py monza               # optimal battery deployment
+python python/refit_battery_model.py --jobs 4       # refit grip and downforce (slow)
+python python/run_deployment.py --all --jobs 4      # all circuits (slow)
+python python/predict_2027_battery.py               # 2027 predictions
 python -m pytest tests -q                           # includes the Python-MATLAB test
 ```
 
@@ -427,47 +436,108 @@ electrical losses, and that the lap starts full and may end empty.
 
 Python then drives MATLAB's schedule with its own solver.
 
-**Result:** the MGU-K cut costs 0.09 to 0.21 s per lap (mean 0.14 s).
-The stronger engine and larger battery outweigh it on every circuit except
-Monaco. Python confirms all 72 schedules within 0.044 s.
+**Result** (with the refitted grip and downforce of section 3, downforce
+unchanged for 2027): the MGU-K cut costs 0.05 to 0.19 s per lap (mean
+0.13 s). The other 2027 power changes outweigh it on every circuit except
+Monaco. Python confirms all 120 schedules within 0.038 s.
 
 | Circuit | 2026 (s) | 2027 (s) | 2027 vs 2026 (s) | Cost of the 350 to 300 kW cut (s) |
 |---|---|---|---|---|
-| bahrain | 86.35 | 85.84 | -0.51 | +0.17 |
-| jeddah | 88.89 | 88.22 | -0.66 | +0.16 |
-| melbourne | 78.93 | 78.27 | -0.67 | +0.09 |
-| suzuka | 84.60 | 84.12 | -0.48 | +0.13 |
-| shanghai | 86.65 | 86.07 | -0.58 | +0.10 |
-| miami | 82.21 | 81.86 | -0.36 | +0.16 |
-| montreal | 69.35 | 69.07 | -0.28 | +0.21 |
-| monaco | 68.76 | 68.80 | +0.04 | +0.13 |
-| portimao | 75.18 | 74.75 | -0.44 | +0.13 |
-| silverstone | 85.42 | 84.80 | -0.61 | +0.15 |
-| spielberg | 62.22 | 61.87 | -0.35 | +0.18 |
-| spa | 97.60 | 96.92 | -0.68 | +0.11 |
-| hungaroring | 74.34 | 74.01 | -0.33 | +0.13 |
-| monza | 78.55 | 77.89 | -0.66 | +0.11 |
-| madring | 89.80 | 89.48 | -0.32 | +0.14 |
-| baku | 98.49 | 97.84 | -0.65 | +0.12 |
-| istanbul | 85.61 | 85.23 | -0.38 | +0.18 |
-| singapore | 88.71 | 88.34 | -0.37 | +0.18 |
-| austin | 95.22 | 94.68 | -0.54 | +0.11 |
-| mexico_city | 74.46 | 74.24 | -0.22 | +0.12 |
-| sao_paulo | 66.92 | 66.58 | -0.34 | +0.12 |
-| las_vegas | 90.95 | 90.25 | -0.70 | +0.10 |
-| lusail | 80.62 | 80.24 | -0.38 | +0.13 |
-| yas_marina | 82.81 | 82.30 | -0.51 | +0.12 |
-
+| bahrain | 88.74 | 88.32 | -0.42 | +0.17 |
+| jeddah | 91.58 | 90.93 | -0.65 | +0.15 |
+| melbourne | 81.03 | 80.48 | -0.55 | +0.10 |
+| suzuka | 87.38 | 86.87 | -0.51 | +0.14 |
+| shanghai | 89.57 | 89.07 | -0.50 | +0.11 |
+| miami | 84.96 | 84.62 | -0.34 | +0.16 |
+| montreal | 71.49 | 71.27 | -0.22 | +0.19 |
+| monaco | 71.76 | 71.82 | +0.06 | +0.13 |
+| portimao | 77.68 | 77.30 | -0.38 | +0.11 |
+| silverstone | 88.66 | 88.06 | -0.60 | +0.15 |
+| spielberg | 64.13 | 63.74 | -0.39 | +0.05 |
+| spa | 100.12 | 99.48 | -0.64 | +0.08 |
+| hungaroring | 77.61 | 77.27 | -0.34 | +0.12 |
+| monza | 80.32 | 79.77 | -0.55 | +0.18 |
+| madring | 93.01 | 92.59 | -0.42 | +0.11 |
+| baku | 101.31 | 100.76 | -0.56 | +0.13 |
+| istanbul | 88.68 | 88.29 | -0.39 | +0.14 |
+| singapore | 91.82 | 91.58 | -0.24 | +0.18 |
+| austin | 98.64 | 98.19 | -0.45 | +0.09 |
+| mexico_city | 77.17 | 77.02 | -0.14 | +0.17 |
+| sao_paulo | 69.13 | 68.79 | -0.35 | +0.10 |
+| las_vegas | 93.43 | 92.69 | -0.74 | +0.09 |
+| lusail | 84.19 | 83.72 | -0.46 | +0.11 |
+| yas_marina | 85.62 | 85.20 | -0.42 | +0.15 |
 
 How to read these numbers:
 
--   Compare the columns with each other, not with real lap times. Grip and
-    downforce were calibrated with the old even-power model, so these laps
-    come out faster than they should until the calibration is repeated.
+-   These are simulated laps. For predictions, use section 3.
 -   The optimiser finds local optima. Different starting points differed by
     up to about 0.1 s on Las Vegas, so differences that small are at the limit of
     what this can resolve. The cost of the cut is
     computed by restarting from the 300 kW schedule to reduce that effect.
+
+### 3. Refit and updated 2027 predictions
+
+`refit_battery_model.py` repeats the fit to 19 real 2026 qualifying laps
+with the battery model. These predictions replace the earlier ones made
+with even electric power.
+
+|  | Even power (old) | Battery model (new) |
+|---|---:|---:|
+| Grip μ | 1.78 | 1.56 |
+| Downforce ClA (m²) | 6.70 | 7.46 |
+| RMSE against real laps (s) | 1.88 | 2.08 |
+| Leave-one-out RMSE (s) | 2.11 | 2.28 |
+
+-   With the old values the battery model was 2.9 s too fast on average
+    (RMSE 3.48 s). The refit removes almost all of that bias.
+-   **The battery model does not fit lap times better than the simpler
+    one.** Its value is that it responds to the 2027 rule changes. The
+    remaining error is per track (Austin +4.6 s, Spa −4.2 s), which two
+    global parameters cannot remove.
+-   Grip and downforce are not separately identifiable. Fits within 5 % of
+    the best RMSE run from about μ = 1.50 (the edge of the search grid) with high downforce to
+    μ = 1.79 with ClA near 5.5 m². Do not read them as measured properties of
+    the car.
+-   Smoothing stays at 70 m. The other lengths were compared
+    approximately, reusing the 70 m deployment gain, and fit worse.
+
+For circuits with a dry 2026 lap the prediction is the real 2026 lap plus
+the simulated change:
+
+-   **ClA unchanged:** -0.74 to +0.06 s against 2026, mean -0.42 s
+-   **ClA −5 %:** +0.08 to +1.00 s against 2026, mean +0.51 s
+-   **ClA −10 %:** +0.76 to +2.47 s against 2026, mean +1.43 s
+
+The unpublished downforce cut therefore matters more than the power
+changes.
+
+| Rnd | Circuit | Real 2026 (s) | 2027, ClA same | 2027, ClA −5 % | 2027, ClA −10 % | Method |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | bahrain | – | 88.32 | 88.83 | 89.37 | simulation ±2.3 s |
+| 2 | jeddah | – | 90.93 | 91.94 | 92.95 | simulation ±2.3 s |
+| 3 | melbourne | 78.518 | 77.97 | 78.97 | 79.69 | delta |
+| 4 | suzuka | 88.778 | 88.27 | 89.39 | 90.83 | delta |
+| 5 | shanghai | 92.064 | 91.56 | 92.47 | 93.44 | delta |
+| 6 | miami | 87.798 | 87.46 | 88.31 | 89.24 | delta |
+| 7 | montreal | 72.578 | 72.36 | 72.80 | 73.34 | delta |
+| 8 | monaco | 72.051 | 72.11 | 72.67 | 73.23 | delta |
+| 9 | portimao | – | 77.30 | 78.07 | 78.93 | simulation ±2.3 s |
+| 10 | silverstone | 88.111 | 87.51 | 89.02 | 90.39 | delta |
+| 11 | spielberg | 66.113 | 65.72 | 66.48 | 67.12 | delta |
+| 12 | spa | 104.361 | 103.72 | 104.84 | 106.09 | delta |
+| 13 | hungaroring | 77.207 | 76.87 | 77.98 | 79.01 | delta |
+| 14 | monza | 81.786 | 81.23 | 81.97 | 82.58 | delta |
+| 15 | madring | 91.824 | 91.41 | 92.44 | 93.72 | delta |
+| 16 | baku | 102.526 | 101.97 | 102.91 | 103.63 | delta |
+| 17 | istanbul | – | 88.29 | 89.15 | 90.06 | simulation ±2.3 s |
+| 18 | singapore | 91.373 | 91.13 | 91.82 | 92.55 | delta |
+| 19 | austin | 94.035 | 93.59 | 94.59 | 95.57 | delta |
+| 20 | mexico_city | 76.514 | 76.37 | 76.98 | 77.58 | delta |
+| 21 | sao_paulo | – | 68.79 | 69.43 | 69.98 | simulation ±2.3 s |
+| 22 | las_vegas | 93.893 | 93.15 | 93.97 | 94.83 | delta |
+| 23 | lusail | 81.695 | 81.23 | 82.70 | 84.17 | delta |
+| 24 | yas_marina | 83.956 | 83.54 | 84.55 | 85.42 | delta |
 
 ## Model overview
 

@@ -5,10 +5,12 @@ lap to minimise lap time within the battery limits in battery_configs.py.
 Python then drives the same schedule with its own solver and confirms the
 lap time and the energy used.
 
-Each circuit is run for three cars:
+Grip and downforce come from refit_battery_model.py. Each circuit is run for:
     2026        350 kW MGU-K, 400 kW engine, 4.0 MJ battery window
     2027        300 kW MGU-K, 420 kW engine, 4.5 MJ battery window
     2027_350kW  the 2027 car with the MGU-K cut undone, to isolate its cost
+    2027_cla-5%, 2027_cla-10%   the 2027 car with less downforce (the size of
+                the real 2027 cut has not been published)
 
 Examples (from the repository root):
     python python/run_deployment.py                     # las_vegas
@@ -41,10 +43,13 @@ ZONES, GRID_M, FINE_GRID_M = 30, 5.0, 1.25
 TOLERANCE_S = 0.05
 OUT = ROOT / "results" / "deployment"
 PLOTS = ROOT / "results" / "plots" / "deployment"
+# label: (car, factor on ClA, case whose schedule is used as a starting point)
 CASES = {
-    "2026": CARS[2026],
-    "2027": CARS[2027],
-    "2027_350kW": replace(CARS[2027], ers_peak_power_w=350_000.0),
+    "2026": (CARS[2026], 1.0, None),
+    "2027": (CARS[2027], 1.0, None),
+    "2027_350kW": (replace(CARS[2027], ers_peak_power_w=350_000.0), 1.0, "2027"),
+    "2027_cla-5%": (CARS[2027], 0.95, "2027"),
+    "2027_cla-10%": (CARS[2027], 0.90, "2027_cla-5%"),
 }
 
 
@@ -89,8 +94,8 @@ def replay(track, car, battery, mu, cl_a, smoothing_m, zone_start, power, h):
 
 
 def run_track(args):
-    """All cars on one track. 2027_350kW starts from the 2027 schedule, so the
-    cost of the MGU-K cut is not hidden by two unrelated local optima."""
+    """All cars on one track. The 2027 variants start from the 2027 schedule, so
+    small differences are not hidden by two unrelated local optima."""
     track, engine, zones, optimizer = args
     try:
         return track, [run_case(track, label, engine, zones, optimizer) for label in CASES], None
@@ -98,23 +103,24 @@ def run_track(args):
         return track, [], str(exc)
 
 
-def run_case(track, label, engine, zones, optimizer):
-    car = CASES[label]
+def run_case(track, label, engine, zones, optimizer, calibration=None):
+    car, cla_factor, start_from = CASES[label]
+    mu, cl_a, ls = calibration or load_calibration(battery=True)
+    cl_a *= cla_factor
     bat = BATTERY[car.year]
-    mu, cl_a, ls = load_calibration()
     d = export_case(track, car, mu, cl_a, ls, out_dir=SHARED / f"{track}_deploy_{label}",
                     extra=dict(**bat, deployment_zones=zones, deployment_grid_m=GRID_M,
                                deployment_fine_grid_m=FINE_GRID_M, optimizer=optimizer))
     start = d / "start_schedule.csv"
     start.unlink(missing_ok=True)
-    if label == "2027_350kW":
-        shutil.copy(SHARED / f"{track}_deploy_2027" / "matlab_schedule.csv", start)
+    if start_from:
+        shutil.copy(SHARED / f"{track}_deploy_{start_from}" / "matlab_schedule.csv", start)
     run_matlab("run_deployment", [d], engine)
     r = read_result(d, "matlab_deployment.json")
     sch = np.genfromtxt(d / "matlab_schedule.csv", delimiter=",", names=True)
     fine = [replay(track, car, bat, mu, cl_a, ls, sch["zone_start_m"], sch["power_w"], h) for h in (1.25, 0.625)]
     t, dep, rec = (2 * b - a for a, b in zip(*fine))
-    return dict(track=track, car=label, no_battery_s=r["no_battery_s"], even_power_s=r["even_s"],
+    return dict(track=track, car=label, mu=mu, cl_a_m2=cl_a, no_battery_s=r["no_battery_s"], even_power_s=r["even_s"],
                 optimal_s=r["optimal_s"], gain_over_even_s=r["even_s"] - r["optimal_s"],
                 deployed_mj=r["deployed_j"] / 1e6, recharged_mj=r["recharged_j"] / 1e6,
                 soc_end_mj=r["soc_end_j"] / 1e6, python_replay_s=t, python_deployed_mj=dep / 1e6,
@@ -171,7 +177,16 @@ def main(argv=None):
     df = pd.DataFrame(rows)
     df["passed"] = df.replay_difference_s.abs() <= TOLERANCE_S
     OUT.mkdir(parents=True, exist_ok=True)
-    df.to_csv(OUT / "deployment_summary.csv", index=False)
+    # Keep earlier results for tracks not rerun, if made with the same calibration.
+    summary = OUT / "deployment_summary.csv"
+    table = df
+    if summary.exists():
+        old = pd.read_csv(summary, dtype={"car": str})
+        if "mu" in old and np.allclose(old.mu, df.mu.iloc[0]):
+            table = pd.concat([old[~old.track.isin(df.track)], df])
+            order = {c.key: c.round for c in CIRCUITS_2027}
+            table = table.sort_values("track", key=lambda t: t.map(order), kind="stable")
+    table.to_csv(summary, index=False)
     for t, g in df.groupby("track", sort=False):
         plot_track(t, g.set_index("car"))
     w = df.pivot(index="track", columns="car", values="optimal_s").loc[[t for t in tracks if t not in failed]]

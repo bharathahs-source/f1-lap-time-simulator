@@ -27,11 +27,11 @@ function run_deployment(caseDir)
 
     starts = {xEven, xRank};
     prev = fullfile(caseDir, 'start_schedule.csv');
-    if exist(prev, 'file')                       % optional: start from a known schedule
+    if exist(prev, 'file')                       % optional: start only from a known schedule
         p = dlmread(prev, ',', 1, 0);
         zi = arrayfun(@(q) find(p(:,1) <= q + 1e-6, 1, 'last'), g.zoneStart);
         x1 = p(zi, 2) / U0;
-        starts{1} = largest_feasible(g, U0, @(f) ease(min(x1, ub), f));
+        starts = {largest_feasible(g, U0, @(f) ease(min(x1, ub), f))};
     end
     best = []; bestT = inf;
     for i = 1:numel(starts)
@@ -143,8 +143,8 @@ end
 
 function x = ease(x, f)
 % Back off slightly from a schedule that sits on the limits: less deployment
-% for the charge limit, and a little less harvesting for the recharge limit.
-    x = x .* (1 - (1 - f) * (0.15 * (x > 0) + 0.03 * (x < 0)));
+% for the charge limit, and somewhat less harvesting for the recharge limit.
+    x = x .* (1 - (1 - f) * (0.45 * (x > 0) + 0.15 * (x < 0)));
 end
 
 function x = ranked(g, f, ub)
