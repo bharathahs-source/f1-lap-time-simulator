@@ -197,6 +197,156 @@ error below about 0.1 s, use h ≈ 1 m, or report the Richardson value.
     largest single source of uncertainty in the model, far above the
     discretisation error.
 
+## 2026 benchmark, calibration and 2027 prediction
+
+``` bash
+python python/benchmark_2026.py   # benchmark and calibration, about 25 min on 4 cores
+python python/predict_2027.py     # 2027 predictions, under 1 min
+```
+
+### Benchmark data
+
+`python/poles_2026.py` holds the fastest 2026 Grand Prix qualifying lap at
+every 2027 circuit that hosted a 2026 race, with its source URL and the
+conditions the source reports. This is the fastest lap set, not the grid
+pole after penalties: at Las Vegas, Antonelli's 1:33.893 is used, although
+Verstappen started from pole. That leaves 19 usable dry targets.
+São Paulo is excluded because its session was wet and red-flagged.
+Bahrain/Sakhir (the 2026 round moved to Sepang), Jeddah (cancelled),
+Portimão and Istanbul have no 2026 data. For many sessions the sources do
+not state the weather, and those are assumed dry because no rain was
+reported.
+
+### Calibration method
+
+For each smoothing length L_s (50, 70, 100 and 150 m), lap times for the
+2026-style car are computed on a 10 × 9 grid of μ (1.5 to 2.4) and
+ClA (3 to 9 m²). That gives 6,840 runs, interpolated with bicubic splines.
+Each simulated time is corrected for discretisation error using the
+Richardson value from the convergence study (0.35 to 0.91 s per track), so
+the fit does not absorb grid error. The fit minimises the RMS error, and
+leave-one-out cross-validation (refit without a track, then predict it)
+gives the out-of-sample error.
+
+| Smoothing L_s | μ | ClA (m²) | Fit RMSE (s) | Leave-one-out RMSE (s) |
+|---:|---:|---:|---:|---:|
+| 50 m | 2.108 | 5.75 | 2.20 | 2.45 |
+| 70 m | 1.777 | 6.70 | 1.88 | 2.11 |
+| 100 m | 1.500 | 7.58 | 2.04 | 2.19 | (μ at grid bound)
+| 150 m | 1.504 | 5.43 | 3.46 | 3.71 |
+
+The chosen setting has the lowest leave-one-out error: **L_s = 70 m,
+μ = 1.78, ClA = 6.70 m²**. The RMSE falls from
+4.05 s (original assumptions, bias
++2.88 s) to 1.88 s
+(bias -0.09 s), or 2.11 s
+out of sample.
+
+Caveats:
+
+-   **μ and ClA are not separately identifiable.** The error surface
+    (`results/plots/benchmark_2026/calibration_rmse_surface.png`) is a long
+    diagonal valley: more mechanical grip and less downforce fit almost
+    equally well. The fitted values also shift strongly with L_s. Treat
+    them as an effective pair for this model, not as physical car data.
+-   **About 2 s of error is structural.** Austin (+4.4 s), Spa (−3.4 s),
+    Melbourne (+2.5 s) and Shanghai/Miami (−2.5 s) remain off. Two global
+    coefficients cannot absorb schematic geometry, track-specific grip, or
+    the lap-average ERS model.
+-   **The fit is to only 19 laps from one season,** driven by different
+    cars and drivers.
+
+| Track | Real 2026 (s) | Uncalibrated sim (s) | Calibrated sim (s) | Calibrated error (s) |
+|---|---:|---:|---:|---:|
+| melbourne | 78.518 | 83.958 | 81.030 | +2.51 |
+| suzuka | 88.778 | 93.027 | 87.620 | -1.16 |
+| shanghai | 92.064 | 93.830 | 89.610 | -2.45 |
+| miami | 87.798 | 88.407 | 85.311 | -2.49 |
+| montreal | 72.578 | 72.730 | 72.095 | -0.48 |
+| monaco | 72.051 | 69.695 | 70.688 | -1.36 |
+| silverstone | 88.111 | 94.833 | 88.329 | +0.22 |
+| spielberg | 66.113 | 68.089 | 64.347 | -1.77 |
+| spa | 104.361 | 106.105 | 100.919 | -3.44 |
+| hungaroring | 77.207 | 80.822 | 76.690 | -0.52 |
+| monza | 81.786 | 83.040 | 81.087 | -0.70 |
+| madring | 91.824 | 95.314 | 93.458 | +1.63 |
+| baku | 102.526 | 102.656 | 101.702 | -0.82 |
+| singapore | 91.373 | 93.402 | 92.166 | +0.79 |
+| austin | 94.035 | 101.051 | 98.394 | +4.36 |
+| mexico_city | 76.514 | 77.806 | 77.008 | +0.49 |
+| las_vegas | 93.893 | 94.427 | 93.885 | -0.01 |
+| lusail | 81.695 | 91.215 | 83.323 | +1.63 |
+| yas_marina | 83.956 | 89.404 | 85.890 | +1.93 |
+
+### 2027 car and prediction method
+
+Agreed 2027 changes, as reported in December 2026
+([PlanetF1](https://www.planetf1.com/news/f1-2027-regulation-changes-technical-sporting),
+[Yahoo Sports](https://sports.yahoo.com/f1/articles/2027-formula-1-rule-changes-030000285.html),
+[The Race](https://www.the-race.com/formula-1/significant-aero-rule-changes-for-f1-2027-explained/)):
+
+-   ICE 400 → 420 kW and fuel energy flow +5 %
+-   MGU-K peak 350 → 300 kW, harvest limit 350 → 375 kW
+-   power split 53:47 → 58:42
+-   floor and rear-wing cuts intended to reduce downforce, with no figure
+    published
+
+No change to minimum mass was reported. `CAR_2027` in
+`vehicle_configs_revised.py` therefore changes only the power values.
+Because the downforce loss is not published, the model runs three
+scenarios: ClA unchanged, −5 % and −10 %.
+
+**Model limitation:** the lap-average ERS proxy (7 MJ per lap ≈ 78 kW on
+average) is far below both the 350 kW and 300 kW peaks. The MGU-K peak cut
+therefore has no effect in this model, and only the +20 kW ICE gain does.
+The higher harvest limit is also not represented. A position-resolved
+deployment and state-of-charge model is needed to capture these.
+
+Prediction for each circuit:
+
+-   **With a 2026 benchmark (delta method):** t₂₀₂₇ = t_real,2026 +
+    (t_sim,2027 − t_sim,2026). Track-specific model error largely cancels
+    because both cars share the same geometry and coefficients.
+-   **Without one:** the calibrated simulation itself, with a typical
+    error equal to the leave-one-out RMSE of ±2.1 s.
+
+| Rnd | Track | Real 2026 (s) | 2027, ClA same | 2027, ClA −5 % | 2027, ClA −10 % | Method |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | bahrain | – | 89.004 | 89.563 | 90.122 | simulation ±2.1 s |
+| 2 | jeddah | – | 91.399 | 92.155 | 93.053 | simulation ±2.1 s |
+| 3 | melbourne | 78.518 | 77.861 | 78.643 | 79.451 | delta |
+| 4 | suzuka | 88.778 | 88.088 | 89.069 | 90.151 | delta |
+| 5 | shanghai | 92.064 | 91.435 | 92.238 | 93.087 | delta |
+| 6 | miami | 87.798 | 87.177 | 87.976 | 88.752 | delta |
+| 7 | montreal | 72.578 | 72.066 | 72.533 | 73.016 | delta |
+| 8 | monaco | 72.051 | 71.774 | 72.259 | 72.747 | delta |
+| 9 | portimao | – | 76.899 | 77.482 | 78.115 | simulation ±2.1 s |
+| 10 | silverstone | 88.111 | 87.501 | 89.044 | 90.476 | delta |
+| 11 | spielberg | 66.113 | 65.638 | 66.360 | 67.041 | delta |
+| 12 | spa | 104.361 | 103.439 | 104.289 | 105.179 | delta |
+| 13 | hungaroring | 77.207 | 76.788 | 77.813 | 78.815 | delta |
+| 14 | monza | 81.786 | 81.051 | 81.754 | 82.418 | delta |
+| 15 | madring | 91.824 | 91.172 | 91.772 | 92.572 | delta |
+| 16 | baku | 102.526 | 101.801 | 102.540 | 103.319 | delta |
+| 17 | istanbul | – | 88.298 | 89.090 | 89.903 | simulation ±2.1 s |
+| 18 | singapore | 91.373 | 90.823 | 91.467 | 92.111 | delta |
+| 19 | austin | 94.035 | 93.427 | 94.313 | 95.231 | delta |
+| 20 | mexico_city | 76.514 | 76.054 | 76.548 | 77.100 | delta |
+| 21 | sao_paulo | – | 68.606 | 69.150 | 69.688 | simulation ±2.1 s |
+| 22 | las_vegas | 93.893 | 93.072 | 93.706 | 94.528 | delta |
+| 23 | lusail | 81.695 | 81.159 | 82.688 | 84.158 | delta |
+| 24 | yas_marina | 83.956 | 83.344 | 84.130 | 84.988 | delta |
+
+Compared with the 2026 laps:
+
+-   **ClA unchanged:** the +20 kW makes 2027 0.3 to 0.9 s faster
+    (mean −0.6 s).
+-   **ClA −5 %:** the result ranges from 0.2 s faster to 1.0 s slower
+    (mean +0.2 s).
+-   **ClA −10 %:** 2027 is 0.4 to 2.5 s slower (mean +1.1 s). The largest
+    losses are at the high-speed circuits Lusail (+2.5 s) and
+    Silverstone (+2.4 s).
+
 ## Model overview
 
 The current final simulation combines:
