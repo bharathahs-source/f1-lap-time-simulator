@@ -44,3 +44,12 @@ def test_deployment_respects_battery_and_replays(tmp_path, monkeypatch):
     assert out["recharged_j"] <= limits["recharge_limit_j"]
     assert r["optimal_s"] <= r["even_power_s"] < r["no_battery_s"]
     assert abs(r["replay_difference_s"]) < rd.TOLERANCE_S
+
+
+def test_faulty_schedule_is_noticed(tmp_path, monkeypatch):
+    """Replaying a different schedule must not reproduce the optimiser's lap time."""
+    monkeypatch.setattr(rd, "SHARED", tmp_path)
+    r = rd.run_case("monaco", "2026", "auto", 10, "base")
+    car, mu, cl_a = rd.on_track("monaco", rd.CARS[2026], rd.load_battery_calibration())
+    t, *_ = rd.replay("monaco", car, rd.BATTERY[2026], mu, cl_a, [0.0], [0.0], 1.25)
+    assert t - r["optimal_s"] > 10 * rd.TOLERANCE_S

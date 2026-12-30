@@ -5,7 +5,8 @@ lap to minimise lap time within the battery limits in battery_configs.py.
 Python then drives the same schedule with its own solver and confirms the
 lap time and the energy used.
 
-Grip and downforce come from refit_battery_model.py. Each circuit is run for:
+The cars follow the driven line of each
+circuit (driven_lines.py). Grip and drag come from refit_battery_model.py. Each circuit is run for:
     2026        350 kW MGU-K, 400 kW engine, 4.0 MJ battery window
     2027        300 kW MGU-K, 420 kW engine, 4.5 MJ battery window
     2027_350kW  the 2027 car with the MGU-K cut undone, to isolate its cost
@@ -21,6 +22,7 @@ Outputs: results/deployment/deployment_summary.csv and
          results/plots/deployment/<track>.png
 """
 import argparse
+import json
 import shutil
 import sys
 from dataclasses import replace
@@ -31,12 +33,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from scipy.interpolate import CubicSpline
 
 from battery_configs import BATTERY, max_deploy_power_w
 from circuits_2027 import CIRCUITS_2027, get_circuit
-from matlab_bridge import (CARS, ENGINES, ROOT, SHARED, available_engine, export_case,
-                           load_calibration, read_result, run_matlab)
-from run_matlab_check import refined_curvature
+from driven_lines import SMOOTHING_M, conditions, driven_curvature
+from matlab_bridge import (BATTERY_CALIBRATION, CARS, ENGINES, ROOT, SHARED, available_engine,
+                           export_case, read_result, run_matlab)
 from stage3_coupled_tyre_aero import braking_decel, corner_speed_cap, drive_accel, lap_time
 
 ZONES, GRID_M, FINE_GRID_M = 30, 5.0, 1.25
@@ -53,9 +56,33 @@ CASES = {
 }
 
 
-def replay(track, car, battery, mu, cl_a, smoothing_m, zone_start, power, h):
+def load_battery_calibration():
+    """(mu, ClA, CdA) fitted by refit_battery_model.py."""
+    cal = json.loads(BATTERY_CALIBRATION.read_text())
+    return cal["mu"], cal["cl_a_m2"], cal["cd_a_m2"]
+
+
+def on_track(track, car, calibration):
+    """(car with this drag area and the local air density, local mu, ClA)."""
+    mu, cl_a, cd_a = calibration
+    c = conditions().loc[track]
+    return (replace(car, drag_area_m2=cd_a, air_density_kg_m3=float(c.air_density_kg_m3)),
+            mu * float(c.grip_factor), cl_a)
+
+
+def fine_line(track, h):
+    """Distance, |curvature| and step at spacing ~h: cubic spline through the 5 m samples."""
+    k5, length = driven_curvature(track)
+    s5 = np.arange(len(k5)) * length / len(k5)
+    spline = CubicSpline(np.append(s5, length), np.append(k5, k5[0]), bc_type="periodic")
+    n = int(round(length / h))
+    s = np.arange(n) * length / n
+    return s, np.abs(spline(s)), np.full(n, length / n)
+
+
+def replay(track, car, battery, mu, cl_a, zone_start, power, h):
     """Drive a zone schedule with the Python force model; returns (lap time, J deployed, J recovered)."""
-    s, k, ds = refined_curvature(track, smoothing_m, h)
+    s, k, ds = fine_line(track, h)
     u = np.asarray(power)[np.searchsorted(zone_start, s + 1e-6, side="right") - 1]
     v = corner_speed_cap(k, car, mu, cl_a)
     k_mid = 0.5 * (k + np.roll(k, -1))
@@ -105,10 +132,11 @@ def run_track(args):
 
 def run_case(track, label, engine, zones, optimizer, calibration=None):
     car, cla_factor, start_from = CASES[label]
-    mu, cl_a, ls = calibration or load_calibration(battery=True)
+    calibration = calibration or load_battery_calibration()
+    car, mu, cl_a = on_track(track, car, calibration)
     cl_a *= cla_factor
     bat = BATTERY[car.year]
-    d = export_case(track, car, mu, cl_a, ls, out_dir=SHARED / f"{track}_deploy_{label}",
+    d = export_case(track, car, mu, cl_a, SMOOTHING_M, line=driven_curvature(track), out_dir=SHARED / f"{track}_deploy_{label}",
                     extra=dict(**bat, deployment_zones=zones, deployment_grid_m=GRID_M,
                                deployment_fine_grid_m=FINE_GRID_M, optimizer=optimizer))
     start = d / "start_schedule.csv"
@@ -118,9 +146,10 @@ def run_case(track, label, engine, zones, optimizer, calibration=None):
     run_matlab("run_deployment", [d], engine)
     r = read_result(d, "matlab_deployment.json")
     sch = np.genfromtxt(d / "matlab_schedule.csv", delimiter=",", names=True)
-    fine = [replay(track, car, bat, mu, cl_a, ls, sch["zone_start_m"], sch["power_w"], h) for h in (1.25, 0.625)]
+    fine = [replay(track, car, bat, mu, cl_a, sch["zone_start_m"], sch["power_w"], h) for h in (1.25, 0.625)]
     t, dep, rec = (2 * b - a for a, b in zip(*fine))
-    return dict(track=track, car=label, mu=mu, cl_a_m2=cl_a, no_battery_s=r["no_battery_s"], even_power_s=r["even_s"],
+    return dict(track=track, car=label, cal_mu=calibration[0], cal_cl_a_m2=calibration[1], cal_cd_a_m2=calibration[2],
+                mu=mu, cl_a_m2=cl_a, no_battery_s=r["no_battery_s"], even_power_s=r["even_s"],
                 optimal_s=r["optimal_s"], gain_over_even_s=r["even_s"] - r["optimal_s"],
                 deployed_mj=r["deployed_j"] / 1e6, recharged_mj=r["recharged_j"] / 1e6,
                 soc_end_mj=r["soc_end_j"] / 1e6, python_replay_s=t, python_deployed_mj=dep / 1e6,
@@ -182,7 +211,7 @@ def main(argv=None):
     table = df
     if summary.exists():
         old = pd.read_csv(summary, dtype={"car": str})
-        if "mu" in old and np.allclose(old.mu, df.mu.iloc[0]):
+        if all(c in old and np.allclose(old[c], df[c].iloc[0]) for c in ("cal_mu", "cal_cl_a_m2", "cal_cd_a_m2")):
             table = pd.concat([old[~old.track.isin(df.track)], df])
             order = {c.key: c.round for c in CIRCUITS_2027}
             table = table.sort_values("track", key=lambda t: t.map(order), kind="stable")

@@ -4,8 +4,8 @@ Combines the laps from run_deployment.py --all (run it after
 refit_battery_model.py) with the real 2026 qualifying laps:
   * dry 2026 lap available: real 2026 lap + (simulated 2027 - simulated 2026),
     so most of the track-specific model error cancels;
-  * otherwise: the simulated 2027 lap itself, with the leave-one-out RMSE of
-    the refit as its typical error.
+  * otherwise: the simulated 2027 lap itself, with the leave-one-out RMSE
+    without grip factors as its typical error, since those need 2026 telemetry.
 The size of the 2027 downforce cut is unpublished, so ClA 0, -5 and -10 %
 are all given.
 
@@ -32,8 +32,7 @@ CUTS = {"0pct": "2027", "5pct": "2027_cla-5%", "10pct": "2027_cla-10%"}
 def main():
     cal = json.loads(BATTERY_CALIBRATION.read_text())
     d = pd.read_csv(ROOT / "results" / "deployment" / "deployment_summary.csv", dtype={"car": str})
-    base = d[d.car.isin(["2026", "2027"])]
-    if not (np.allclose(base.mu, cal["mu"]) and np.allclose(base.cl_a_m2, cal["cl_a_m2"])):
+    if not all(np.allclose(d["cal_" + c], cal[c]) for c in ("mu", "cl_a_m2", "cd_a_m2")):
         raise SystemExit("deployment_summary.csv was made with another calibration; run run_deployment.py --all")
     w = d.pivot(index="track", columns="car", values="optimal_s")
     rows = []
@@ -44,7 +43,7 @@ def main():
                          **{f"pred_2027_cla_minus_{n}_s": s[car] + (real - s["2026"] if real else 0)
                             for n, car in CUTS.items()},
                          method="delta" if real else "simulation",
-                         typical_error_s=None if real else cal["loo"]["rmse_s"]))
+                         typical_error_s=None if real else cal["loo_without_grip_factors"]["rmse_s"]))
     p = pd.DataFrame(rows)
     out = ROOT / "results" / "predictions_2027"
     p.to_csv(out / "predictions_2027_battery.csv", index=False)

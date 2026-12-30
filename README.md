@@ -123,12 +123,13 @@ Geometry checks:
 
 **Interpretation.** The coefficients were chosen around Las Vegas, which
 is dominated by long straights and slow corners. On circuits with many
-fast corners (for example Silverstone, Lusail, Jeddah and Melbourne) the
-model is several seconds slower than real pole laps. The geometry checks
-above show the track data is not the main cause. The likely causes are
-the constant friction coefficient and the low, fixed ClA. Calibrating μ
-and ClA per circuit type, or adding load-sensitive tyres, is the obvious
-next step. As before, these are exploratory outputs, not predictions.
+fast corners (for example Silverstone, Lusail, Jeddah and Melbourne) this
+version is several seconds slower than real pole laps. An earlier version
+of this file ruled out the track data as the main cause, because two
+independent centrelines gave similar times. Telemetry later showed that
+both share one error: cars do not drive the centreline. The driven line,
+drag and calibration are corrected in *MATLAB in sync with Python*,
+section 3. The table above is kept as the uncorrected baseline.
 
 ## Verification and convergence
 
@@ -300,7 +301,7 @@ scenarios: ClA unchanged, −5 % and −10 %.
 
 **Superseded:** the predictions in this section use lap-average electric
 power. Use the battery-model predictions under *MATLAB in sync with
-Python*, section 3.
+Python*, section 4.
 
 **Model limitation:** the lap-average ERS proxy (7 MJ per lap ≈ 78 kW on
 average) is far below both the 350 kW and 300 kW peaks. The MGU-K peak cut
@@ -366,9 +367,11 @@ drift apart.
 python python/run_matlab_check.py                   # independent lap check, Las Vegas
 python python/run_matlab_check.py --all --jobs 4    # all 24 circuits
 python python/run_deployment.py monza               # optimal battery deployment
-python python/refit_battery_model.py --jobs 4       # refit grip and downforce (slow)
+python python/driven_lines.py --telemetry telemetry # rebuild driven lines (optional)
+python python/refit_battery_model.py --jobs 4       # refit grip and drag (slow)
 python python/run_deployment.py --all --jobs 4      # all circuits (slow)
 python python/predict_2027_battery.py               # 2027 predictions
+python python/compare_telemetry.py austin spa       # simulated and measured speed
 python -m pytest tests -q                           # includes the Python-MATLAB test
 ```
 
@@ -391,9 +394,11 @@ quadratic programming optimiser in base MATLAB. With the Optimization
 Toolbox installed, `run_deployment.py --optimizer toolbox` uses `fmincon`
 instead, as a cross-check.
 
-**Tested with:** GNU Octave 8.4, which runs the same `.m` files. The code
-has not yet been run in MATLAB itself. The result files record which
-program produced them.
+**Tested with:** MATLAB R2025b on macOS and GNU Octave 8.4, which runs the
+same `.m` files. In R2025b the lap check passed on all 24 circuits, with the
+same lap times as Octave to 0.0001 s. The battery model was run in R2025b at
+Las Vegas, before the driven-line update of section 3; all results listed
+below come from Octave. The result files record which program produced them.
 
 ### 1. Independent lap check (code verification)
 
@@ -436,108 +441,177 @@ electrical losses, and that the lap starts full and may end empty.
 
 Python then drives MATLAB's schedule with its own solver.
 
-**Result** (with the refitted grip and downforce of section 3, downforce
-unchanged for 2027): the MGU-K cut costs 0.05 to 0.19 s per lap (mean
-0.13 s). The other 2027 power changes outweigh it on every circuit except
-Monaco. Python confirms all 120 schedules within 0.038 s.
+**Result** (with the driven lines and fit of section 3, downforce unchanged
+for 2027): the MGU-K cut costs 0.05 to 0.17 s per lap (mean 0.12 s).
+The other 2027 power changes outweigh it on every circuit except Monaco,
+where the two cars are equal. Python confirms all 120 schedules within
+0.031 s.
 
 | Circuit | 2026 (s) | 2027 (s) | 2027 vs 2026 (s) | Cost of the 350 to 300 kW cut (s) |
 |---|---|---|---|---|
-| bahrain | 88.74 | 88.32 | -0.42 | +0.17 |
-| jeddah | 91.58 | 90.93 | -0.65 | +0.15 |
-| melbourne | 81.03 | 80.48 | -0.55 | +0.10 |
-| suzuka | 87.38 | 86.87 | -0.51 | +0.14 |
-| shanghai | 89.57 | 89.07 | -0.50 | +0.11 |
-| miami | 84.96 | 84.62 | -0.34 | +0.16 |
-| montreal | 71.49 | 71.27 | -0.22 | +0.19 |
-| monaco | 71.76 | 71.82 | +0.06 | +0.13 |
-| portimao | 77.68 | 77.30 | -0.38 | +0.11 |
-| silverstone | 88.66 | 88.06 | -0.60 | +0.15 |
-| spielberg | 64.13 | 63.74 | -0.39 | +0.05 |
-| spa | 100.12 | 99.48 | -0.64 | +0.08 |
-| hungaroring | 77.61 | 77.27 | -0.34 | +0.12 |
-| monza | 80.32 | 79.77 | -0.55 | +0.18 |
-| madring | 93.01 | 92.59 | -0.42 | +0.11 |
-| baku | 101.31 | 100.76 | -0.56 | +0.13 |
-| istanbul | 88.68 | 88.29 | -0.39 | +0.14 |
-| singapore | 91.82 | 91.58 | -0.24 | +0.18 |
-| austin | 98.64 | 98.19 | -0.45 | +0.09 |
-| mexico_city | 77.17 | 77.02 | -0.14 | +0.17 |
-| sao_paulo | 69.13 | 68.79 | -0.35 | +0.10 |
-| las_vegas | 93.43 | 92.69 | -0.74 | +0.09 |
-| lusail | 84.19 | 83.72 | -0.46 | +0.11 |
-| yas_marina | 85.62 | 85.20 | -0.42 | +0.15 |
+| bahrain | 87.09 | 86.31 | -0.77 | +0.13 |
+| jeddah | 97.04 | 96.05 | -0.98 | +0.08 |
+| melbourne | 79.18 | 78.40 | -0.77 | +0.11 |
+| suzuka | 91.80 | 91.07 | -0.73 | +0.15 |
+| shanghai | 93.06 | 92.31 | -0.75 | +0.14 |
+| miami | 88.46 | 87.78 | -0.68 | +0.09 |
+| montreal | 72.99 | 72.59 | -0.40 | +0.13 |
+| monaco | 70.41 | 70.41 | +0.00 | +0.15 |
+| portimao | 80.50 | 79.97 | -0.54 | +0.14 |
+| silverstone | 86.42 | 85.49 | -0.93 | +0.09 |
+| spielberg | 65.79 | 65.35 | -0.44 | +0.14 |
+| spa | 104.18 | 103.01 | -1.17 | +0.05 |
+| hungaroring | 77.07 | 76.82 | -0.25 | +0.17 |
+| monza | 82.02 | 81.18 | -0.84 | +0.08 |
+| madring | 88.88 | 88.34 | -0.54 | +0.12 |
+| baku | 101.85 | 100.90 | -0.94 | +0.08 |
+| istanbul | 86.96 | 86.31 | -0.65 | +0.14 |
+| singapore | 88.97 | 88.60 | -0.37 | +0.16 |
+| austin | 92.20 | 91.62 | -0.58 | +0.15 |
+| mexico_city | 77.63 | 77.52 | -0.11 | +0.16 |
+| sao_paulo | 69.47 | 69.10 | -0.37 | +0.12 |
+| las_vegas | 93.95 | 92.92 | -1.03 | +0.10 |
+| lusail | 83.85 | 83.30 | -0.56 | +0.11 |
+| yas_marina | 84.58 | 83.97 | -0.61 | +0.12 |
 
 How to read these numbers:
 
--   These are simulated laps. For predictions, use section 3.
+-   These are simulated laps. For predictions, use section 4.
 -   The optimiser finds local optima. Different starting points differed by
     up to about 0.1 s on Las Vegas, so differences that small are at the limit of
     what this can resolve. The cost of the cut is
     computed by restarting from the 300 kW schedule to reduce that effect.
 
-### 3. Refit and updated 2027 predictions
+### 3. Austin, Spa and the driven line
 
-`refit_battery_model.py` repeats the fit to 19 real 2026 qualifying laps
-with the battery model. These predictions replace the earlier ones made
-with even electric power.
+With one grip and one downforce value on the published circuit outlines,
+Austin came out 4.6 s too slow and Spa 4.2 s too fast. Comparing the
+simulation with public 2026 qualifying telemetry, corner by corner, showed
+two main causes:
 
-|  | Even power (old) | Battery model (new) |
+| | Simulated | Measured | Cause |
+|---|---:|---:|---|
+| Austin, turn 5 | 149 km/h | 248 km/h | the centreline is much tighter than the line driven through the S-bends |
+| Austin, turn 19 | 114 km/h | 202 km/h | same |
+| Spa, turn 11 (Pouhon) | 326 km/h | 266 km/h | too little drag: the real car is flat out here |
+| Spa, before turn 10 | 337 km/h | 280 km/h | same |
+
+Changing one thing at a time, with grip and downforce held fixed:
+
+| Change | Austin | Spa |
 |---|---:|---:|
-| Grip μ | 1.78 | 1.56 |
-| Downforce ClA (m²) | 6.70 | 7.46 |
-| RMSE against real laps (s) | 1.88 | 2.08 |
-| Leave-one-out RMSE (s) | 2.11 | 2.28 |
+| Before | 98.6 s | 100.1 s |
+| Driven line instead of centreline | 87.8 s | 96.3 s |
+| and drag area 1.4 instead of 0.9 m² | 91.0 s | 103.1 s |
+| Real lap | 94.0 s | 104.4 s |
 
--   With the old values the battery model was 2.9 s too fast on average
-    (RMSE 3.48 s). The refit removes almost all of that bias.
--   **The battery model does not fit lap times better than the simpler
-    one.** Its value is that it responds to the 2027 rule changes. The
-    remaining error is per track (Austin +4.6 s, Spa −4.2 s), which two
-    global parameters cannot remove.
--   Grip and downforce are not separately identifiable. Fits within 5 % of
-    the best RMSE run from about μ = 1.50 (the edge of the search grid) with high downforce to
-    μ = 1.79 with ClA near 5.5 m². Do not read them as measured properties of
-    the car.
--   Smoothing stays at 70 m. The other lengths were compared
-    approximately, reusing the 70 m deployment gain, and fit worse.
+The earlier fit had balanced these two errors against each other.
 
-For circuits with a dry 2026 lap the prediction is the real 2026 lap plus
-the simulated change:
+**What changed in the model** (`driven_lines.py`, `refit_battery_model.py`):
 
--   **ClA unchanged:** -0.74 to +0.06 s against 2026, mean -0.42 s
--   **ClA −5 %:** +0.08 to +1.00 s against 2026, mean +0.51 s
--   **ClA −10 %:** +0.76 to +2.47 s against 2026, mean +1.43 s
+1.  **Driven line** for all 24 circuits: the median of up to 16 fast
+    qualifying laps. It is up to 2.3 % shorter than the official length.
+    Bahrain, Jeddah and São Paulo use 2025 laps, and Portimão and Istanbul
+    2021 laps, because 2026 has no dry qualifying there.
+2.  **Air density** from the weather at each session (0.91 kg/m³ in Mexico
+    City against 1.23 kg/m³ in Shanghai).
+3.  **Downforce and relative grip per circuit** from measured corner speeds,
+    not from lap times. The grip factors run from 0.92 to 1.11.
+4.  **Only grip μ and drag CdA are fitted to lap times.**
 
-The unpublished downforce cut therefore matters more than the power
-changes.
+|  | Even power, centreline | Battery model, centreline | Battery model, driven line |
+|---|---:|---:|---:|
+| Grip μ | 1.78 | 1.56 | 1.43 |
+| Downforce ClA (m²) | 6.70 | 7.46 | 7.95 (from corner speeds) |
+| Drag CdA (m²) | 0.90 (assumed) | 0.90 (assumed) | 1.37 |
+| RMSE against real laps (s) | 1.88 | 2.08 | **1.48** |
+| Leave-one-out RMSE (s) | 2.11 | 2.28 | **1.63** |
+| Austin error (s) | +4.4 | +4.6 | -1.8 |
+| Spa error (s) | -3.4 | −4.2 | -0.2 |
+
+How to read this:
+
+-   **The grip factors matter.** Without them the RMSE is 2.21 s, no better
+    than before: the driven line and drag alone fix Austin and Spa but not
+    the other circuits.
+-   **The leave-one-out error is not a blind prediction.** The left-out
+    circuit's lap time is hidden, but its corner speeds are still used for
+    its grip factor. For a circuit without telemetry from the same season,
+    expect about 2.5 s.
+-   **Drag is supported by a separate estimate.** Balancing engine and battery
+    energy against speed on the full-throttle sections gives a median near
+    1.4 m² (range 1.1 to 2.2 m²), assuming the full 400 kW and a full
+    battery are used.
+-   **Largest remaining errors:** Suzuka +3.0 s, Madring −2.9 s, Singapore
+    −2.4 s. The grip factors make Suzuka and Madring worse (without them +1.2
+    and +0.6 s), although they help overall.
+-   **A good lap time can still hide speed errors.** At Austin the simulated
+    car is still too slow in the fast S-bends and too fast on some of the
+    accelerations; these partly cancel. See `results/plots/telemetry/`.
+-   **What this model cannot fix.** Corner speeds alone give μ = 1.59, but
+    lap times need 1.43. A point-mass car can use the whole friction
+    circle at every instant; a real one cannot, because of load transfer,
+    axle balance and the time it takes to build up cornering. That
+    10 % gap is the case for the richer car model.
+-   Simulated speed is within 15 km/h of the measured speed on average
+    (`compare_telemetry.py`). This is not an independent test, because the
+    grip factors come from the same telemetry.
+-   One recharge limit of 7 MJ is used everywhere. The FIA sets it per
+    circuit; Spa was confirmed at 7 MJ, but
+    [published forecasts](https://www.the-race.com/formula-1/f1s-new-energy-rankings-for-qualifying-revealed/)
+    range from 5 MJ (Monza) to 9 MJ (Monaco).
+
+Telemetry: [TracingInsights](https://github.com/TracingInsights/2026)
+(Apache-2.0), extracted from F1 live timing with FastF1. Only the derived
+median lines and corner speeds are stored here; `data/circuit_conditions.csv`
+lists the source version for each circuit. The measured speed trace has a
+small step at the start line, where the source has no samples.
+
+``` bash
+python python/refit_battery_model.py --jobs 4
+python python/run_deployment.py --all --jobs 4
+python python/predict_2027_battery.py
+python python/compare_telemetry.py
+```
+
+### 4. 2027 predictions
+
+These replace all earlier predictions in this file. For circuits with a dry
+2026 lap the prediction is the real 2026 lap plus the simulated change:
+
+-   **ClA unchanged:** -1.17 to +0.00 s against 2026, mean -0.62 s
+-   **ClA −5 %:** -0.66 to +1.03 s against 2026, mean +0.23 s
+-   **ClA −10 %:** -0.13 to +2.27 s against 2026, mean +1.09 s
+
+The size of the 2027 downforce cut has not been published, and it matters
+more than the power changes.
 
 | Rnd | Circuit | Real 2026 (s) | 2027, ClA same | 2027, ClA −5 % | 2027, ClA −10 % | Method |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | bahrain | – | 88.32 | 88.83 | 89.37 | simulation ±2.3 s |
-| 2 | jeddah | – | 90.93 | 91.94 | 92.95 | simulation ±2.3 s |
-| 3 | melbourne | 78.518 | 77.97 | 78.97 | 79.69 | delta |
-| 4 | suzuka | 88.778 | 88.27 | 89.39 | 90.83 | delta |
-| 5 | shanghai | 92.064 | 91.56 | 92.47 | 93.44 | delta |
-| 6 | miami | 87.798 | 87.46 | 88.31 | 89.24 | delta |
-| 7 | montreal | 72.578 | 72.36 | 72.80 | 73.34 | delta |
-| 8 | monaco | 72.051 | 72.11 | 72.67 | 73.23 | delta |
-| 9 | portimao | – | 77.30 | 78.07 | 78.93 | simulation ±2.3 s |
-| 10 | silverstone | 88.111 | 87.51 | 89.02 | 90.39 | delta |
-| 11 | spielberg | 66.113 | 65.72 | 66.48 | 67.12 | delta |
-| 12 | spa | 104.361 | 103.72 | 104.84 | 106.09 | delta |
-| 13 | hungaroring | 77.207 | 76.87 | 77.98 | 79.01 | delta |
-| 14 | monza | 81.786 | 81.23 | 81.97 | 82.58 | delta |
-| 15 | madring | 91.824 | 91.41 | 92.44 | 93.72 | delta |
-| 16 | baku | 102.526 | 101.97 | 102.91 | 103.63 | delta |
-| 17 | istanbul | – | 88.29 | 89.15 | 90.06 | simulation ±2.3 s |
-| 18 | singapore | 91.373 | 91.13 | 91.82 | 92.55 | delta |
-| 19 | austin | 94.035 | 93.59 | 94.59 | 95.57 | delta |
-| 20 | mexico_city | 76.514 | 76.37 | 76.98 | 77.58 | delta |
-| 21 | sao_paulo | – | 68.79 | 69.43 | 69.98 | simulation ±2.3 s |
-| 22 | las_vegas | 93.893 | 93.15 | 93.97 | 94.83 | delta |
-| 23 | lusail | 81.695 | 81.23 | 82.70 | 84.17 | delta |
-| 24 | yas_marina | 83.956 | 83.54 | 84.55 | 85.42 | delta |
+| 1 | bahrain | – | 86.31 | 87.06 | 87.56 | simulation ±2.5 s |
+| 2 | jeddah | – | 96.05 | 96.75 | 97.44 | simulation ±2.5 s |
+| 3 | melbourne | 78.518 | 77.74 | 78.62 | 79.53 | delta |
+| 4 | suzuka | 88.778 | 88.05 | 89.19 | 90.49 | delta |
+| 5 | shanghai | 92.064 | 91.31 | 92.16 | 93.22 | delta |
+| 6 | miami | 87.798 | 87.12 | 87.96 | 88.66 | delta |
+| 7 | montreal | 72.578 | 72.18 | 72.69 | 73.18 | delta |
+| 8 | monaco | 72.051 | 72.05 | 72.66 | 73.27 | delta |
+| 9 | portimao | – | 79.97 | 80.69 | 81.59 | simulation ±2.5 s |
+| 10 | silverstone | 88.111 | 87.18 | 87.95 | 88.68 | delta |
+| 11 | spielberg | 66.113 | 65.67 | 66.31 | 67.21 | delta |
+| 12 | spa | 104.361 | 103.19 | 104.13 | 105.09 | delta |
+| 13 | hungaroring | 77.207 | 76.95 | 78.17 | 79.39 | delta |
+| 14 | monza | 81.786 | 80.94 | 81.82 | 82.40 | delta |
+| 15 | madring | 91.824 | 91.29 | 92.08 | 93.16 | delta |
+| 16 | baku | 102.526 | 101.58 | 102.19 | 102.81 | delta |
+| 17 | istanbul | – | 86.31 | 87.19 | 88.19 | simulation ±2.5 s |
+| 18 | singapore | 91.373 | 91.00 | 91.79 | 92.58 | delta |
+| 19 | austin | 94.035 | 93.45 | 94.50 | 95.43 | delta |
+| 20 | mexico_city | 76.514 | 76.41 | 77.10 | 77.82 | delta |
+| 21 | sao_paulo | – | 69.10 | 69.83 | 70.51 | simulation ±2.5 s |
+| 22 | las_vegas | 93.893 | 92.86 | 93.23 | 93.77 | delta |
+| 23 | lusail | 81.695 | 81.14 | 82.73 | 83.97 | delta |
+| 24 | yas_marina | 83.956 | 83.34 | 84.25 | 85.33 | delta |
 
 ## Model overview
 
@@ -570,8 +644,8 @@ model. It is not a full vehicle dynamics or transient lap simulation.
 
 ## Current assumptions
 
-The following values are explicit exploratory assumptions in the current
-code:
+The following values are explicit exploratory assumptions in the original
+baseline (the battery model uses the fitted values of section 3 above):
 
   Parameter                                                Value
   --------------------------------------------------- ----------
@@ -596,14 +670,25 @@ vehicle configuration file.
 
 ## Repository structure
 
-The repository should contain the following files:
+The files of the original Las Vegas version are listed first; the later
+additions follow.
 
 ``` text
 f1-lap-time-simulator/
 ├── python/
 │   ├── stage3_coupled_tyre_aero.py
-│   └── vehicle_configs_revised.py
+│   ├── vehicle_configs_revised.py
+│   ├── run_2027_season.py, circuits_2027.py, build_track_geometry.py
+│   ├── analytic_verification.py, convergence_study.py
+│   ├── poles_2026.py, benchmark_2026.py, predict_2027.py
+│   ├── driven_lines.py, refit_battery_model.py, compare_telemetry.py
+│   ├── battery_configs.py, run_deployment.py, predict_2027_battery.py
+│   └── matlab_bridge.py, run_matlab_check.py
+├── matlab/                  lap check, battery optimiser (base MATLAB)
+├── tests/
 ├── data/
+│   ├── tracks/, source/     circuit outlines
+│   ├── driven_lines/, corner_speeds_2026.csv, circuit_conditions.csv
 │   ├── las_vegas_curvature.csv
 │   ├── las_vegas_centreline.csv
 │   └── las_vegas_centreline_resampled.csv
@@ -692,11 +777,10 @@ The current prototype does not include:
     sensitivity, ground-effect maps or active-aero modes.
 -   Gear ratios, gear shifts, engine torque curves or detailed
     power-unit operating maps.
--   Time- and position-resolved ERS deployment, harvesting and battery
-    state of charge.
 -   Fuel-mass evolution, driver inputs, steering transients, kerbs,
     track banking, gradients or track evolution.
--   Weather, wind, track temperature, session-specific grip or traffic.
+-   Wind, track temperature or traffic. (The battery model does use each
+    session's air density and a grip factor per circuit.)
 -   Sector-time validation against a matched car, session and track
     condition.
 
@@ -719,16 +803,14 @@ predictive claims.
 
 Potential next steps include:
 
-1.  Improve track geometry using a reliable surveyed or GPS source.
+1.  Add load transfer and separate front and rear axles, to close the gap
+    between corner-speed grip and lap-time grip.
 2.  Perform parameter sensitivity and uncertainty analysis for tyre
     friction, downforce and drag.
 3.  Replace the friction-circle approximation with a calibrated
     combined-slip tyre model.
 4.  Add aerodynamic balance and ride-height-dependent aero maps.
-5.  Implement position-resolved ERS harvesting and deployment with
-    battery state of charge.
-6.  Validate against matched historical sessions using sector times and
-    speed traces, not lap time alone.
+5.  Use the recharge limit the FIA set for each circuit.
 
 ## Disclaimer
 

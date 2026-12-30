@@ -33,30 +33,29 @@ CARS = {c.year: c for c in (CAR_2025, CAR_2026, CAR_2027)}
 ENGINES = ("engine", "matlab", "octave")
 
 
-def load_calibration(baseline=False, battery=False):
-    """(mu, ClA, smoothing length).
-
-    Default: fitted to 2026 qualifying with lap-average ERS (benchmark_2026.py).
-    battery:  refitted with the battery model (refit_battery_model.py).
-    baseline: the original assumptions.
-    """
+def load_calibration(baseline=False):
+    """(mu, ClA, smoothing length) for the lap-average ERS model on the
+    centreline: fitted by benchmark_2026.py, or the original assumptions."""
     if baseline:
         return MU_BASE, CL_A_BASE_M2, 100.0
-    cal = json.loads((BATTERY_CALIBRATION if battery else CALIBRATION).read_text())
+    cal = json.loads(CALIBRATION.read_text())
     return cal["mu"], cal["cl_a_m2"], cal["smoothing_m"]
 
 
-def export_case(track, car, mu, cl_a, smoothing_m, out_dir=None, extra=None):
-    """Write case.json and geometry.csv; returns the case folder."""
+def export_case(track, car, mu, cl_a, smoothing_m, out_dir=None, extra=None, line=None):
+    """Write case.json and geometry.csv; returns the case folder.
+
+    line: (|curvature| on a uniform grid, length) to use instead of the centreline.
+    """
     c = get_circuit(track)
-    k = curvature(c.key, smoothing_m)
+    k, length = line if line is not None else (curvature(c.key, smoothing_m), c.length_m)
     d = Path(out_dir) if out_dir else SHARED / f"{c.key}_{car.year}"
     d.mkdir(parents=True, exist_ok=True)
     # Remove old MATLAB results so a failed run can never be mistaken for a new one.
     for old in d.glob("matlab_*"):
         old.unlink()
     case = {
-        "track": c.key, "year": car.year, "track_length_m": c.length_m,
+        "track": c.key, "year": car.year, "track_length_m": length,
         "mu": mu, "cl_a_m2": cl_a, "smoothing_m": smoothing_m, "top_speed_m_s": TOP_SPEED_MPS,
         **{f: getattr(car, f) for f in (
             "mass_kg", "ice_max_power_w", "ers_peak_power_w", "ers_energy_budget_j_per_lap",
@@ -65,7 +64,7 @@ def export_case(track, car, mu, cl_a, smoothing_m, out_dir=None, extra=None):
         **(extra or {}),
     }
     (d / "case.json").write_text(json.dumps(case, indent=2))
-    s = np.arange(len(k)) * c.length_m / len(k)
+    s = np.arange(len(k)) * length / len(k)
     np.savetxt(d / "geometry.csv", np.column_stack([s, k]), delimiter=",",
                header="distance_m,abs_curvature_per_m", comments="", fmt="%.17g")
     return d
