@@ -48,8 +48,24 @@ CAR_2026 = Vehicle(
     drag_area_m2=0.90,
 )
 
+# 2027: changes agreed by the FIA for 2027 (reported December 2026):
+# ICE 400 -> 420 kW (fuel energy flow +5 %), MGU-K peak 350 -> 300 kW,
+# max harvest 350 -> 375 kW, power split 53:47 -> 58:42. No minimum-mass
+# change was reported, so mass and drag area are carried over from 2026.
+# The floor/rear-wing changes reduce downforce by an amount not published;
+# it is applied as a scenario on ClA in predict_2027.py, not here.
+# The 7 MJ energy proxy is kept: the higher harvest limit could raise it,
+# but no per-lap figure was published.
+CAR_2027 = Vehicle(
+    name="2027 Regulation (simplified)", year=2027, mass_kg=768.0,
+    ice_max_power_w=420_000.0, ers_peak_power_w=300_000.0,
+    ers_energy_budget_j_per_lap=7_000_000.0,
+    max_traction_force_n=12_000.0, air_density_kg_m3=1.225,
+    drag_area_m2=0.90,
+)
+
 if __name__ == "__main__":
-    for c in (CAR_2025, CAR_2026):
+    for c in (CAR_2025, CAR_2026, CAR_2027):
         print(f"{c.name}: ICE {c.ice_max_power_w/1000:.0f} kW, "
               f"ERS peak {c.ers_peak_power_w/1000:.0f} kW, "
               f"lap-average ERS proxy {lap_averaged_ers_power(c)/1000:.1f} kW")

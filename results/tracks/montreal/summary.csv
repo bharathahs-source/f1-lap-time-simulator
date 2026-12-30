@@ -1,0 +1,3 @@
+round,track,grand_prix,circuit,length_m,year,lap_time_s,average_speed_kmh,minimum_speed_kmh,maximum_speed_kmh,ers_lap_average_kw,benchmark_s,benchmark_label,difference_to_benchmark_s,geometry_source,mu_assumed,downforce_cla_m2_assumed,solver_iterations,solver_final_update_mps
+7,montreal,Canadian Grand Prix,Circuit Gilles-Villeneuve,4361.0,2025,71.6245050024792,219.1931378716904,70.08197000675914,346.0441212524028,55.846808236569565,,,,f1-circuits GeoJSON ca-1978,1.7,4.5,3,0.0
+7,montreal,Canadian Grand Prix,Circuit Gilles-Villeneuve,4361.0,2026,72.7298457521637,215.86186300323538,70.27710862872112,333.88609831424645,96.24659454304198,,,,f1-circuits GeoJSON ca-1978,1.7,4.5,3,0.0

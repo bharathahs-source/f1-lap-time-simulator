@@ -1,0 +1,3 @@
+round,track,grand_prix,circuit,length_m,year,lap_time_s,average_speed_kmh,minimum_speed_kmh,maximum_speed_kmh,ers_lap_average_kw,benchmark_s,benchmark_label,difference_to_benchmark_s,geometry_source,mu_assumed,downforce_cla_m2_assumed,solver_iterations,solver_final_update_mps
+22,las_vegas,Las Vegas Grand Prix,Las Vegas Strip Circuit,6201.0,2025,92.51514826237292,241.29670026242925,76.6415340781426,352.13678044855885,43.23616270694571,92.312,2024 Las Vegas GP pole,0.20314826237292039,hand-digitised (project),1.7,4.5,3,0.0
+22,las_vegas,Las Vegas Grand Prix,Las Vegas Strip Circuit,6201.0,2026,94.42658196266623,236.41224256985348,76.89696463606278,337.73009449208377,74.1316679076258,92.312,2024 Las Vegas GP pole,2.114581962666236,hand-digitised (project),1.7,4.5,3,0.0

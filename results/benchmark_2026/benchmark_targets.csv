@@ -1,0 +1,21 @@
+key,fastest_s,driver,conditions,usable,source,round_2027
+melbourne,78.518,George Russell,not stated,True,https://en.wikipedia.org/wiki/2026_Australian_Grand_Prix,3
+shanghai,92.064,Kimi Antonelli,not stated (no rain reported),True,https://en.wikipedia.org/wiki/2026_Chinese_Grand_Prix,5
+suzuka,88.77799999999999,Kimi Antonelli,not stated,True,https://en.wikipedia.org/wiki/2026_Japanese_Grand_Prix,4
+miami,87.798,Kimi Antonelli,"dry, hot",True,https://en.wikipedia.org/wiki/2026_Miami_Grand_Prix,6
+montreal,72.578,George Russell,not stated (rain only before the race),True,https://en.wikipedia.org/wiki/2026_Canadian_Grand_Prix,7
+monaco,72.051,Kimi Antonelli,not stated,True,https://en.wikipedia.org/wiki/2026_Monaco_Grand_Prix,8
+spielberg,66.113,George Russell,"dry, hot",True,https://en.wikipedia.org/wiki/2026_Austrian_Grand_Prix,11
+silverstone,88.111,Kimi Antonelli,dry,True,https://en.wikipedia.org/wiki/2026_British_Grand_Prix,10
+spa,104.36099999999999,Kimi Antonelli,dry,True,https://en.wikipedia.org/wiki/2026_Belgian_Grand_Prix,12
+hungaroring,77.207,Lando Norris,not stated,True,https://www.crash.net/f1/results/1101808/1/2026-f1-hungarian-gp-full-qualifying-results,13
+monza,81.786,Pierre Gasly,not stated,True,https://www.crash.net/f1/results/1103771/1/f1-2026-italian-grand-prix-full-qualifying-result-monza,14
+madring,91.824,Lando Norris,dry tyres used,True,https://en.wikipedia.org/wiki/2026_Spanish_Grand_Prix,15
+baku,102.52600000000001,George Russell,not stated,True,https://www.crash.net/f1/results/1105457/1/f1-azerbaijan-grand-prix-full-qualifying-results,16
+singapore,91.373,Max Verstappen,not stated,True,https://www.crash.net/f1/results/1107170/1/f1-singapore-grand-prix-full-qualifying-results,18
+austin,94.035,Kimi Antonelli,not stated,True,https://www.crash.net/f1/results/1108380/1/f1-us-grand-prix-full-qualifying-results,19
+mexico_city,76.514,Lewis Hamilton,not stated,True,https://www.crash.net/f1/results/1109056/1/f1-mexico-grand-prix-full-qualifying-results,20
+sao_paulo,87.47,Lando Norris,"WET, red-flagged for heavy rain",False,https://www.crash.net/f1/results/1109817/1/f1-brazil-grand-prix-full-qualifying-results,21
+las_vegas,93.893,Kimi Antonelli (Verstappen started on pole after penalty),not stated,True,https://www.planetf1.com/news/f1-results-las-vegas-grand-prix-2026-qualifying,22
+lusail,81.695,George Russell,not stated,True,https://crash.net/f1/results/1111355/1/f1-qatar-grand-prix-full-qualifying-results,23
+yas_marina,83.956,Isack Hadjar,not stated (night session),True,https://www.crash.net/f1/results/1112083/1/f1-abu-dhabi-grand-prix-full-qualifying-results,24

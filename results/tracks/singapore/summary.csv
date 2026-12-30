@@ -1,0 +1,3 @@
+round,track,grand_prix,circuit,length_m,year,lap_time_s,average_speed_kmh,minimum_speed_kmh,maximum_speed_kmh,ers_lap_average_kw,benchmark_s,benchmark_label,difference_to_benchmark_s,geometry_source,mu_assumed,downforce_cla_m2_assumed,solver_iterations,solver_final_update_mps
+18,singapore,Singapore Grand Prix,Marina Bay Street Circuit,4940.0,2025,92.21549527287925,192.85262143172926,66.39415584576219,328.30378964191647,43.37665802445223,,,,f1-circuits GeoJSON sg-2008,1.7,4.5,3,0.0
+18,singapore,Singapore Grand Prix,Marina Bay Street Circuit,4940.0,2026,93.40202125032407,190.4027317817632,66.56001058637852,313.97969440370224,74.94484510836982,,,,f1-circuits GeoJSON sg-2008,1.7,4.5,3,0.0
